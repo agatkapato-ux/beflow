@@ -238,7 +238,7 @@ function topbar() {
     h('div', { class: 'row' },
       h('span', { class: 'muted' }, session && session.email),
       h('a', { class: 'btn secondary small', href: 'index.html', target: '_blank', rel: 'noopener' }, 'Strona zapisów'),
-      h('a', { class: 'btn secondary small', href: 'wyniki-ankiet.html' }, 'Wyniki ankiet'),
+      h('a', { class: 'btn secondary small', href: 'deklaracje.html' }, 'Deklaracje'),
       h('button', { class: 'secondary small', onclick: () => { clearSession(); renderLogin(); } }, 'Wyloguj')));
 }
 

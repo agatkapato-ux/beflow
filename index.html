@@ -129,10 +129,10 @@
     <p class="lead">Wybierz warsztat i zapisz się w kilka chwil.</p>
   </header>
   <section class="survey">
-    <p><strong>Ankieta PRE</strong> – prosimy o wypełnienie przed warsztatem. Wypełnij ją online albo pobierz, wypełnij i przekaż osobie prowadzącej.</p>
+    <p><strong>Deklaracja uczestnictwa</strong> – pobierz, wypełnij, podpisz i przekaż osobie prowadzącej.</p>
     <div class="survey-actions">
-      <a class="primary" href="ankieta-PRE.docx" download>Pobierz ankietę (Word)</a>
-      <a href="survey.html">Wypełnij online</a>
+      <a class="primary" href="deklaracja-uczestnictwa.docx" download>Pobierz deklarację (Word)</a>
+      <!-- po włączeniu formularza online: <a href="deklaracja.html">Wypełnij online</a> -->
     </div>
   </section>
   <main id="app" aria-live="polite"><p class="muted">Ładowanie…</p></main>
@@ -374,7 +374,7 @@ function successBox(w, token, email, chosen) {
     h('p', {}, `Zapisaliśmy Cię na warsztat „${w.title}”.`),
     chosen && chosen.length ? h('div', {}, h('p', { style: 'margin:0' }, chosen.length > 1 ? 'Wybrane terminy:' : 'Wybrany termin:'),
       h('ul', {}, chosen.map((c) => h('li', {}, c)))) : null,
-    h('p', {}, 'Przed warsztatem prosimy o wypełnienie krótkiej ankiety: ', h('a', { href: 'survey.html' }, 'Ankieta PRE'), ' lub ', h('a', { href: 'ankieta-PRE.docx', download: true }, 'pobierz ją (Word)'), '.')
+    h('p', {}, 'Prosimy o wypełnienie deklaracji uczestnictwa: ', h('a', { href: 'deklaracja-uczestnictwa.docx', download: true }, 'pobierz ją (Word)'), '.')
   ];
   if (!CONFIG.SHOW_CANCEL_LINK) {
     return h('div', { class: 'success', role: 'status' }, common,
