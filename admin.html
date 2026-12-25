@@ -58,6 +58,7 @@
 <body>
 <div class="wrap" id="root"></div>
 
+<script src="docx.js"></script>
 <script>
 // ---------- Ustawienia ----------
 const CONFIG = {
@@ -495,6 +496,9 @@ function renderEditor(w) {
     [['decl_project', 'Projekt', 'nazwa projektu'], ['decl_activity', 'Zajęcia', 'nazwa szkolenia, warsztatu lub spotkania'],
       ['decl_when', 'Termin i miejsce', 'data, godziny, adres lub tryb online'], ['decl_funding', 'Finansowanie', 'nazwa programu i instytucji lub środki własne']]
       .map(([n, l, ph]) => h('label', {}, l, h('input', { type: 'text', name: n, maxlength: '300', value: (w && w[n]) || '', placeholder: ph }))),
+    h('label', {}, 'Logotyp w deklaracji',
+      h('select', { name: 'decl_logo' }, h('option', { value: '' }, 'Bez logotypu'),
+        Object.entries(LOGOS).map(([val, text]) => h('option', { value: val, selected: !!w && w.decl_logo === val }, text)))),
     h('label', {}, 'Klauzula informacyjna RODO dla tych zajęć (plik Word .docx)',
       h('input', { type: 'file', name: 'rodo_upload', accept: '.docx' }),
       w && w.rodo_file && h('span', { class: 'muted', style: 'font-weight:400' }, 'Obecny plik: ',
@@ -540,6 +544,7 @@ function renderEditor(w) {
         facilitator: form.facilitator.value.trim() || null, audience: form.audience.value.trim() || null,
         cost: form.cost.value.trim() || null, more_info_url: moreUrl || null, signup_mode: mode };
       for (const n of ['decl_project', 'decl_activity', 'decl_when', 'decl_funding']) payload[n] = form.elements[n].value.trim() || null;
+      payload.decl_logo = form.elements.decl_logo.value || null;
       if (file) {
         // każda wersja ma nową nazwę, więc starsze deklaracje zachowują swoją klauzulę
         await ensureSession();

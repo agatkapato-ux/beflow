@@ -350,6 +350,7 @@ function signupForm(w, mode, sessions, formBox, countEls, totalEl, btn) {
   const para = (text, style) => h('p', { style: `margin:0;${style || ''}` }, text);
   const head = h('div');
   const clauseBox = h('div');
+  const logoBox = h('div');
 
   const form = h('form', { novalidate: true },
     picker,
@@ -386,7 +387,8 @@ function signupForm(w, mode, sessions, formBox, countEls, totalEl, btn) {
         `Wyrażam zgodę na przetwarzanie mojego imienia, nazwiska i adresu e-mail przez ${CONFIG.FOUNDATION_NAME} w celu obsługi zapisu na ten warsztat oraz kontaktu w jego sprawie (np. przypomnienie, zmiana terminu). `,
         ' Mogę zrezygnować w każdej chwili.')),
     err,
-    submit);
+    submit,
+    logoBox);
 
   submit.disabled = true;
   rpc('get_declaration_info', { p_workshop_id: String(w.id) }).then((d) => {
@@ -394,6 +396,7 @@ function signupForm(w, mode, sessions, formBox, countEls, totalEl, btn) {
     info = d;
     head.append(...declHead(d).map(([k, v]) => h('p', { style: 'margin:0 0 4px' }, h('strong', {}, `${k}: `), v)));
     clauseBox.append(h('a', { class: 'btn', style: 'display:inline-block;text-decoration:none;background:var(--cream);color:var(--teal)', href: rodoUrl(d.clause_file, d.clause_name) }, 'Pobierz klauzulę informacyjną RODO (Word)'));
+    if (logoSrc(d.logo)) logoBox.append(h('img', { src: logoSrc(d.logo), alt: LOGOS[d.logo], style: 'display:block;width:100%;height:auto;background:#fff;border-radius:8px;padding:8px' }));
     submit.disabled = false;
   }).catch(() => { err.textContent = 'Nie udało się wczytać deklaracji. Zamknij formularz i spróbuj ponownie.'; });
 
@@ -439,7 +442,7 @@ function signupForm(w, mode, sessions, formBox, countEls, totalEl, btn) {
       btn.remove();
       const copyText = declarationText(info, { name, address, email, phone, institution, answers, chosen });
       const box = successBox(w, res.cancel_token, email, chosen);
-      box.append(h('p', {}, h('button', { type: 'button', class: 'secondary', onclick: () => saveDocx('moja-deklaracja.docx', copyText) }, 'Pobierz kopię deklaracji (Word)')));
+      box.append(h('p', {}, h('button', { type: 'button', class: 'secondary', onclick: () => saveDocx('moja-deklaracja.docx', copyText, info.logo) }, 'Pobierz kopię deklaracji (Word)')));
       formBox.replaceChildren(box);
     } catch (ex) {
       err.textContent = errText(ex);

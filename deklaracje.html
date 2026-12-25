@@ -126,7 +126,7 @@ function render() {
     h('div', { class:'card' }, h('div', { class:'row' }, h('strong', {}, `Deklaracji: ${rows.length}`),
       h('button', { class:'small', onclick: csv, disabled: rows.length ? null : 'true' }, 'Pobierz CSV'))),
     ...(rows.length ? rows.map((r) => h('div', { class:'card' }, cols.map((c) => h('p', { style:'margin:2px 0' }, h('strong', {}, `${c[0]}: `), c[1](r))),
-        h('div', { class:'row' }, h('button', { class:'small secondary', onclick: () => saveDocx(`deklaracja-${r.id}.docx`, full(r)) }, 'Pobierz deklarację (Word)'),
+        h('div', { class:'row' }, h('button', { class:'small secondary', onclick: () => saveDocx(`deklaracja-${r.id}.docx`, full(r), snap(r).logo) }, 'Pobierz deklarację (Word)'),
           snap(r).clause_file && h('a', { class:'btn small secondary', href: `${CONFIG.SUPABASE_URL}/storage/v1/object/public/rodo/${snap(r).clause_file}?download=${encodeURIComponent(snap(r).clause_name || 'klauzula.docx')}` }, 'Klauzula z dnia zgłoszenia'))))
       : [h('p', { class:'muted' }, 'Brak deklaracji.')]));
 }
