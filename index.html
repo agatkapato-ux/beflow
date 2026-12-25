@@ -137,15 +137,11 @@ const CONFIG = {
   WEBSITE_URL: '',      // <- adres strony fundacji (opcjonalnie)
   PRIVACY_URL: '',      // <- link do polityki prywatności (opcjonalnie)
   CONTACT_EMAIL: '',    // <- e-mail kontaktowy fundacji (opcjonalnie)
-  FUNDING_NOTE: 'Projekt Platforma Wsparcia 2.0+ SFINANSOWANO ZE ŚRODKÓW NARODOWEGO INSTYTUTU WOLNOŚCI CENTRUM ROZWOJU SPOŁECZEŃSTWA OBYWATELSKIEGO W RAMACH RZĄDOWEGO PROGRAMU FUNDUSZ INICJATYW OBYWATELSKICH NA LATA 2021–2030',     // <- tekst o dofinansowaniu, jeśli wymaga go grant (opcjonalnie)
+  FUNDING_NOTE: '',     // <- tekst o dofinansowaniu, jeśli wymaga go grant (opcjonalnie)
   SHOW_CANCEL_LINK: true, // <- zmień na false, gdy działa wysyłka e-maili z potwierdzeniem (przycisk rezygnacji będzie w mailu)
   // Pliki z logotypami wrzuć do folderu "img" w repozytorium. Brakujące pliki są pomijane.
   LOGO: 'img/logo.png',
-  FUNDER_LOGOS: [
-    { src: 'img/komitet.png', alt: 'Komitet do Spraw Pożytku Publicznego' },
-    { src: 'img/niw.png', alt: 'Narodowy Instytut Wolności – Centrum Rozwoju Społeczeństwa Obywatelskiego' },
-    { src: 'img/nowe-fio.png', alt: 'Rządowy Program Fundusz Inicjatyw Obywatelskich NOWE FIO na lata 2021–2030' }
-  ]
+  FUNDER_LOGOS: []   // logotypy finansujących wybiera się osobno dla każdych zajęć
 };
 
 const TZ = 'Europe/Warsaw';
