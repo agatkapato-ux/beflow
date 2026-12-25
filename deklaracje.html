@@ -106,7 +106,7 @@ const ans = (r, k) => { const a = snap(r).answers || {}; return k in a ? (a[k] ?
 const cols = [['Data i godzina', (r) => fmtDate.format(new Date(r.created_at))], ['Imię i nazwisko', (r) => r.full_name], ['Adres', (r) => r.address],
   ['E-mail', (r) => r.email || r.contact], ['Telefon', (r) => r.phone || '—'], ['Instytucja', (r) => r.institution || '—'],
   ['Projekt', (r) => snap(r).project || '—'], ['Zajęcia', (r) => snap(r).activity || '—'], ['Termin i miejsce', (r) => snap(r).when || '—'], ['Finansowanie', (r) => snap(r).funding || '—'],
-  ['Zdjęcia: dokumentacja', (r) => ans(r, 'img_docs')], ['Zdjęcia: strona', (r) => ans(r, 'img_web')], ['Zdjęcia: serwis społecznościowy', (r) => ans(r, 'img_social')]];
+  ['Zdjęcia: dokumentacja', (r) => ans(r, 'img_docs')], ['Zdjęcia: strona', (r) => ans(r, 'img_web')], ['Zdjęcia: Facebook i Instagram', (r) => ans(r, 'img_social')]];
 function save(name, text, type) {
   const a = h('a', { href: URL.createObjectURL(new Blob(['\ufeff' + text], { type })), download: name });
   document.body.append(a); a.click(); a.remove();

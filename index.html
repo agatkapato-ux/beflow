@@ -304,14 +304,14 @@ const TXT = {
   imageIntro: 'Wyrażam zgodę na nieodpłatne utrwalanie mojego wizerunku na zdjęciach z tych zajęć i zezwalam Fundacji BeFlow na ich wykorzystanie tylko tam, gdzie zaznaczam „Tak”.',
   imgDocs: 'Dokumentacja projektu bez publikacji zdjęć.',
   imgWeb: 'Promocja projektu na stronie beflow.org.pl.',
-  imgSocial: (s) => `Promocja projektu na profilu Fundacji w serwisie ${s}.`,
+  imgSocial: 'Promocja projektu na profilu Fundacji w serwisach Facebook i Instagram.',
   imageNote: 'Zgoda jest dobrowolna. Brak zgody nie wpływa na możliwość udziału w projekcie. Każdą zgodę i zezwolenie na publikację mogę wycofać w dowolnym momencie, pisząc na biuro@beflow.org.pl.',
   conf: 'Zobowiązuję się do zachowania poufności informacji o innych uczestnikach i poszanowania ich prywatności. Mogę zwrócić się o pomoc lub zgłosić zagrożenie albo naruszenie prawa.',
   truth: 'Oświadczam, że dane podane przeze mnie w formularzu są zgodne z prawdą, a wszystkie złożone oświadczenia i zaznaczone odpowiedzi są zgodne z moją wolą.',
   final: 'Przesłanie niniejszego formularza poprzez kliknięcie przycisku „Wyślij” jest równoznaczne ze złożeniem deklaracji uczestnictwa w projekcie w formie dokumentowej, w rozumieniu art. 77² Kodeksu cywilnego. Fundacja BeFlow na potrzeby rekrutacji uznaje tak złożoną deklarację za równoważną deklaracji złożonej w formie papierowej, bez konieczności składania dodatkowego podpisu własnoręcznego.'
 };
 const declHead = (d) => [['Projekt', d.project], ['Zajęcia', d.activity], ['Termin i miejsce', d.when], ['Finansowanie', d.funding]];
-const imageRows = (d) => [['img_docs', TXT.imgDocs], ['img_web', TXT.imgWeb], ...(d.social ? [['img_social', TXT.imgSocial(d.social)]] : [])];
+const imageRows = (d) => [['img_docs', TXT.imgDocs], ['img_web', TXT.imgWeb], ['img_social', TXT.imgSocial]];
 // pełna treść formularza, archiwizowana razem z odpowiedziami
 function formText(d) {
   return ['DEKLARACJA UCZESTNICTWA W PROJEKCIE', TXT.intro, '1. Klauzula informacyjna', TXT.clause, TXT.clauseNote,
@@ -353,7 +353,6 @@ function signupForm(w, mode, sessions, formBox, countEls, totalEl, btn) {
   const para = (text, style) => h('p', { style: `margin:0;${style || ''}` }, text);
   const head = h('div');
   const clauseBox = h('div');
-  const social = h('div');
 
   const form = h('form', { novalidate: true },
     picker,
@@ -377,7 +376,7 @@ function signupForm(w, mode, sessions, formBox, countEls, totalEl, btn) {
     para(TXT.imageIntro),
     yesNo('img_docs', TXT.imgDocs),
     yesNo('img_web', TXT.imgWeb),
-    social,
+    yesNo('img_social', TXT.imgSocial),
     para(TXT.imageNote, 'font-size:.9rem'),
     h('h3', { style: 'margin:0' }, '3. Poufność'),
     para(TXT.conf),
@@ -400,7 +399,6 @@ function signupForm(w, mode, sessions, formBox, countEls, totalEl, btn) {
     clauseBox.append(
       h('details', {}, h('summary', { style: 'cursor:pointer;font-weight:700' }, 'Przeczytaj klauzulę informacyjną RODO'), h('p', { class: 'desc' }, d.clause)),
       h('button', { type: 'button', class: 'secondary', style: 'margin-top:8px', onclick: () => saveText('klauzula-RODO.txt', `KLAUZULA INFORMACYJNA RODO\n${d.project} – ${d.activity}\n\n${d.clause}`) }, 'Pobierz klauzulę'));
-    if (d.social) social.append(yesNo('img_social', TXT.imgSocial(d.social)));
     submit.disabled = false;
   }).catch(() => { err.textContent = 'Nie udało się wczytać deklaracji. Zamknij formularz i spróbuj ponownie.'; });
 
@@ -423,7 +421,7 @@ function signupForm(w, mode, sessions, formBox, countEls, totalEl, btn) {
     // brak odpowiedzi = brak zgody
     const pick = (n) => (form.querySelector(`input[name=${n}]:checked`) || {}).value === 'tak';
     const answers = { clause_received: true, truth: true, img_docs: pick('img_docs'), img_web: pick('img_web') };
-    if (info.social) answers.img_social = pick('img_social');
+    answers.img_social = pick('img_social');
     submit.disabled = true;
     submit.textContent = 'Wysyłanie…';
     try {
