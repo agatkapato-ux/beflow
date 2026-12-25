@@ -127,6 +127,7 @@
   <footer id="footer"></footer>
 </div>
 
+<script src="docx.js"></script>
 <script>
 // ---------- Ustawienia ----------
 const CONFIG = {
@@ -148,6 +149,7 @@ const CONFIG = {
 };
 
 const TZ = 'Europe/Warsaw';
+const rodoUrl = (path, name) => `${CONFIG.SUPABASE_URL}/storage/v1/object/public/rodo/${path}?download=${encodeURIComponent(name || 'klauzula-RODO.docx')}`;
 const app = document.getElementById('app');
 
 // ---------- Pomocnicze ----------
@@ -324,13 +326,8 @@ function declarationText(d, p) {
     p.chosen.length ? `Wybrane terminy: ${p.chosen.join('; ')}` : '', '',
     `[x] ${TXT.clause}`, TXT.clauseNote, '', TXT.imageIntro, ...imageRows(d).map(([k, t]) => `${p.answers[k] ? 'TAK' : 'NIE'} – ${t}`), TXT.imageNote, '',
     TXT.conf, '', `[x] ${TXT.truth}`, '', TXT.final, '', `Wysłano: ${new Date().toLocaleString('pl-PL', { timeZone: TZ })}`, '',
-    'KLAUZULA INFORMACYJNA RODO', d.clause].join('\n');
+    `Klauzula informacyjna RODO (osobny plik): ${d.clause_name}`].join('\n');
 }
-function saveText(name, text) {
-  const a = h('a', { href: URL.createObjectURL(new Blob(['\ufeff' + text], { type: 'text/plain;charset=utf-8' })), download: name });
-  document.body.append(a); a.click(); a.remove();
-}
-
 function signupForm(w, mode, sessions, formBox, countEls, totalEl, btn) {
   const err = h('p', { class: 'error', role: 'alert' });
   const submit = h('button', { type: 'submit' }, 'Wyślij');
@@ -393,12 +390,10 @@ function signupForm(w, mode, sessions, formBox, countEls, totalEl, btn) {
 
   submit.disabled = true;
   rpc('get_declaration_info', { p_workshop_id: String(w.id) }).then((d) => {
-    if (!d || !d.project || !d.clause) { err.textContent = 'Zapisy na te zajęcia będą możliwe po uzupełnieniu deklaracji przez Fundację.'; return; }
+    if (!d || !d.project || !d.clause_file) { err.textContent = 'Zapisy na te zajęcia będą możliwe po uzupełnieniu deklaracji przez Fundację.'; return; }
     info = d;
     head.append(...declHead(d).map(([k, v]) => h('p', { style: 'margin:0 0 4px' }, h('strong', {}, `${k}: `), v)));
-    clauseBox.append(
-      h('details', {}, h('summary', { style: 'cursor:pointer;font-weight:700' }, 'Przeczytaj klauzulę informacyjną RODO'), h('p', { class: 'desc' }, d.clause)),
-      h('button', { type: 'button', class: 'secondary', style: 'margin-top:8px', onclick: () => saveText('klauzula-RODO.txt', `KLAUZULA INFORMACYJNA RODO\n${d.project} – ${d.activity}\n\n${d.clause}`) }, 'Pobierz klauzulę'));
+    clauseBox.append(h('a', { class: 'btn', style: 'display:inline-block;text-decoration:none;background:var(--cream);color:var(--teal)', href: rodoUrl(d.clause_file, d.clause_name) }, 'Pobierz klauzulę informacyjną RODO (Word)'));
     submit.disabled = false;
   }).catch(() => { err.textContent = 'Nie udało się wczytać deklaracji. Zamknij formularz i spróbuj ponownie.'; });
 
@@ -444,7 +439,7 @@ function signupForm(w, mode, sessions, formBox, countEls, totalEl, btn) {
       btn.remove();
       const copyText = declarationText(info, { name, address, email, phone, institution, answers, chosen });
       const box = successBox(w, res.cancel_token, email, chosen);
-      box.append(h('p', {}, h('button', { type: 'button', class: 'secondary', onclick: () => saveText('moja-deklaracja.txt', copyText) }, 'Pobierz kopię deklaracji')));
+      box.append(h('p', {}, h('button', { type: 'button', class: 'secondary', onclick: () => saveDocx('moja-deklaracja.docx', copyText) }, 'Pobierz kopię deklaracji (Word)')));
       formBox.replaceChildren(box);
     } catch (ex) {
       err.textContent = errText(ex);

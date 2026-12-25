@@ -495,8 +495,11 @@ function renderEditor(w) {
     [['decl_project', 'Projekt', 'nazwa projektu'], ['decl_activity', 'Zajęcia', 'nazwa szkolenia, warsztatu lub spotkania'],
       ['decl_when', 'Termin i miejsce', 'data, godziny, adres lub tryb online'], ['decl_funding', 'Finansowanie', 'nazwa programu i instytucji lub środki własne']]
       .map(([n, l, ph]) => h('label', {}, l, h('input', { type: 'text', name: n, maxlength: '300', value: (w && w[n]) || '', placeholder: ph }))),
-    h('label', {}, 'Klauzula informacyjna RODO dla tych zajęć',
-      h('textarea', { name: 'rodo_clause', maxlength: '20000', style: 'min-height:220px', placeholder: 'Wklej pełną treść klauzuli' }, (w && w.rodo_clause) || '')),
+    h('label', {}, 'Klauzula informacyjna RODO dla tych zajęć (plik Word .docx)',
+      h('input', { type: 'file', name: 'rodo_upload', accept: '.docx' }),
+      w && w.rodo_file && h('span', { class: 'muted', style: 'font-weight:400' }, 'Obecny plik: ',
+        h('a', { href: `${CONFIG.SUPABASE_URL}/storage/v1/object/public/rodo/${w.rodo_file}?download=${encodeURIComponent(w.rodo_file_name || 'klauzula.docx')}` }, w.rodo_file_name || 'klauzula.docx'),
+        '. Wybierz nowy tylko, jeśli chcesz go zmienić.')),
     h('label', {}, 'Jak zapisują się uczestnicy',
       h('select', { name: 'signup_mode', disabled: locked },
         Object.entries(MODE_LABELS).map(([val, text]) => h('option', { value: val, selected: val === currentMode }, text))),
@@ -517,9 +520,12 @@ function renderEditor(w) {
     if (!title) { err.textContent = 'Wpisz tytuł warsztatu.'; form.title.focus(); return; }
     const moreUrl = form.more_info_url.value.trim();
     if (moreUrl && !/^https?:\/\//i.test(moreUrl)) { err.textContent = 'Link musi zaczynać się od https://'; form.more_info_url.focus(); return; }
-    for (const n of ['decl_project', 'decl_activity', 'decl_when', 'decl_funding', 'rodo_clause']) {
-      if (!form.elements[n].value.trim()) { err.textContent = 'Uzupełnij wszystkie pola deklaracji i klauzulę RODO.'; form.elements[n].focus(); return; }
+    for (const n of ['decl_project', 'decl_activity', 'decl_when', 'decl_funding']) {
+      if (!form.elements[n].value.trim()) { err.textContent = 'Uzupełnij wszystkie pola deklaracji.'; form.elements[n].focus(); return; }
     }
+    const file = form.elements.rodo_upload.files[0];
+    if (!file && !(w && w.rodo_file)) { err.textContent = 'Dodaj plik Word z klauzulą RODO.'; return; }
+    if (file && (!/\.docx$/i.test(file.name) || file.size > 5 * 1024 * 1024)) { err.textContent = 'Klauzula musi być plikiem .docx o wielkości do 5 MB.'; return; }
     for (const r of rows) {
       if (!r.start) { err.textContent = 'Każdy termin musi mieć datę i godzinę początku.'; return; }
       if (r.end && warsawToISO(r.end) <= warsawToISO(r.start)) { err.textContent = 'Koniec musi być po początku.'; return; }
@@ -533,7 +539,17 @@ function renderEditor(w) {
         location: form.location.value.trim() || null, is_published: form.published.checked,
         facilitator: form.facilitator.value.trim() || null, audience: form.audience.value.trim() || null,
         cost: form.cost.value.trim() || null, more_info_url: moreUrl || null, signup_mode: mode };
-      for (const n of ['decl_project', 'decl_activity', 'decl_when', 'decl_funding', 'rodo_clause']) payload[n] = form.elements[n].value.trim() || null;
+      for (const n of ['decl_project', 'decl_activity', 'decl_when', 'decl_funding']) payload[n] = form.elements[n].value.trim() || null;
+      if (file) {
+        // każda wersja ma nową nazwę, więc starsze deklaracje zachowują swoją klauzulę
+        await ensureSession();
+        const path = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.docx`;
+        const up = await fetch(`${CONFIG.SUPABASE_URL}/storage/v1/object/rodo/${path}`, { method: 'POST', body: file,
+          headers: { apikey: CONFIG.SUPABASE_KEY, Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' } });
+        if (!up.ok) { err.textContent = 'Nie udało się wgrać pliku z klauzulą. Spróbuj ponownie.'; submitBtn.disabled = false; return; }
+        payload.rodo_file = path;
+        payload.rodo_file_name = file.name;
+      }
       let id;
       if (isNew) {
         const created = await api('workshops', { method: 'POST', body: payload, prefer: 'return=representation' });

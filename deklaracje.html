@@ -35,6 +35,7 @@
 </head>
 <body>
 <div class="wrap" id="root"></div>
+<script src="docx.js"></script>
 <script>
 const CONFIG = { SUPABASE_URL: 'https://rsqwcvbixkdfcxfgwhym.supabase.co', SUPABASE_KEY: 'sb_publishable_VDS7OzDzHnpGkFCKgigIKQ_Dn0yC54p' };
 const root = document.getElementById('root');
@@ -116,7 +117,7 @@ function csv() {
   const esc = (v) => { let s = String(v).replace(/\r?\n/g, ' '); if (/^[=+\-@\t]/.test(s)) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; };
   save('deklaracje.csv', [cols.map((c) => esc(c[0])).join(';'), ...rows.map((r) => cols.map((c) => esc(c[1](r))).join(';'))].join('\r\n'), 'text/csv;charset=utf-8');
 }
-const full = (r) => [...cols.map((c) => `${c[0]}: ${c[1](r)}`), '', 'TREŚĆ FORMULARZA', snap(r).form_text || '—', '', 'KLAUZULA INFORMACYJNA RODO', snap(r).clause || '—'].join('\n');
+const full = (r) => ['DEKLARACJA UCZESTNICTWA W PROJEKCIE', ...cols.map((c) => `${c[0]}: ${c[1](r)}`), '', 'TREŚĆ FORMULARZA', snap(r).form_text || '—', '', 'KLAUZULA INFORMACYJNA RODO', snap(r).clause_file ? `Osobny plik: ${snap(r).clause_name}` : (snap(r).clause || '—')].join('\n');
 function render() {
   root.replaceChildren(
     h('div', { class:'topbar' }, h('h1', {}, 'Deklaracje uczestnictwa'),
@@ -125,7 +126,8 @@ function render() {
     h('div', { class:'card' }, h('div', { class:'row' }, h('strong', {}, `Deklaracji: ${rows.length}`),
       h('button', { class:'small', onclick: csv, disabled: rows.length ? null : 'true' }, 'Pobierz CSV'))),
     ...(rows.length ? rows.map((r) => h('div', { class:'card' }, cols.map((c) => h('p', { style:'margin:2px 0' }, h('strong', {}, `${c[0]}: `), c[1](r))),
-        h('button', { class:'small secondary', onclick: () => save(`deklaracja-${r.id}.txt`, full(r), 'text/plain;charset=utf-8') }, 'Pobierz całą deklarację')))
+        h('div', { class:'row' }, h('button', { class:'small secondary', onclick: () => saveDocx(`deklaracja-${r.id}.docx`, full(r)) }, 'Pobierz deklarację (Word)'),
+          snap(r).clause_file && h('a', { class:'btn small secondary', href: `${CONFIG.SUPABASE_URL}/storage/v1/object/public/rodo/${snap(r).clause_file}?download=${encodeURIComponent(snap(r).clause_name || 'klauzula.docx')}` }, 'Klauzula z dnia zgłoszenia'))))
       : [h('p', { class:'muted' }, 'Brak deklaracji.')]));
 }
 start();
