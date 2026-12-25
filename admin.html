@@ -491,6 +491,13 @@ function renderEditor(w) {
     h('label', {}, 'Dla kogo', h('input', { type: 'text', name: 'audience', maxlength: '300', value: w && w.audience ? w.audience : '', placeholder: 'np. osoby dorosłe' })),
     h('label', {}, 'Udział / koszt', h('input', { type: 'text', name: 'cost', maxlength: '300', value: w && w.cost ? w.cost : '', placeholder: 'np. bezpłatny' })),
     h('label', {}, 'Link „Więcej informacji” (opcjonalnie)', h('input', { type: 'text', name: 'more_info_url', maxlength: '500', value: w && w.more_info_url ? w.more_info_url : '', placeholder: 'https://…' })),
+    h('h3', { style: 'margin:8px 0 0' }, 'Deklaracja uczestnictwa'),
+    [['decl_project', 'Projekt', 'nazwa projektu'], ['decl_activity', 'Zajęcia', 'nazwa szkolenia, warsztatu lub spotkania'],
+      ['decl_when', 'Termin i miejsce', 'data, godziny, adres lub tryb online'], ['decl_funding', 'Finansowanie', 'nazwa programu i instytucji lub środki własne'],
+      ['decl_social', 'Serwis społecznościowy do zgody na zdjęcia (opcjonalnie)', 'np. nazwa serwisu, w którym Fundacja ma profil']]
+      .map(([n, l, ph]) => h('label', {}, l, h('input', { type: 'text', name: n, maxlength: '300', value: (w && w[n]) || '', placeholder: ph }))),
+    h('label', {}, 'Klauzula informacyjna RODO dla tych zajęć',
+      h('textarea', { name: 'rodo_clause', maxlength: '20000', style: 'min-height:220px', placeholder: 'Wklej pełną treść klauzuli' }, (w && w.rodo_clause) || '')),
     h('label', {}, 'Jak zapisują się uczestnicy',
       h('select', { name: 'signup_mode', disabled: locked },
         Object.entries(MODE_LABELS).map(([val, text]) => h('option', { value: val, selected: val === currentMode }, text))),
@@ -511,6 +518,9 @@ function renderEditor(w) {
     if (!title) { err.textContent = 'Wpisz tytuł warsztatu.'; form.title.focus(); return; }
     const moreUrl = form.more_info_url.value.trim();
     if (moreUrl && !/^https?:\/\//i.test(moreUrl)) { err.textContent = 'Link musi zaczynać się od https://'; form.more_info_url.focus(); return; }
+    for (const n of ['decl_project', 'decl_activity', 'decl_when', 'decl_funding', 'rodo_clause']) {
+      if (!form.elements[n].value.trim()) { err.textContent = 'Uzupełnij wszystkie pola deklaracji i klauzulę RODO.'; form.elements[n].focus(); return; }
+    }
     for (const r of rows) {
       if (!r.start) { err.textContent = 'Każdy termin musi mieć datę i godzinę początku.'; return; }
       if (r.end && warsawToISO(r.end) <= warsawToISO(r.start)) { err.textContent = 'Koniec musi być po początku.'; return; }
@@ -524,6 +534,7 @@ function renderEditor(w) {
         location: form.location.value.trim() || null, is_published: form.published.checked,
         facilitator: form.facilitator.value.trim() || null, audience: form.audience.value.trim() || null,
         cost: form.cost.value.trim() || null, more_info_url: moreUrl || null, signup_mode: mode };
+      for (const n of ['decl_project', 'decl_activity', 'decl_when', 'decl_funding', 'decl_social', 'rodo_clause']) payload[n] = form.elements[n].value.trim() || null;
       let id;
       if (isNew) {
         const created = await api('workshops', { method: 'POST', body: payload, prefer: 'return=representation' });

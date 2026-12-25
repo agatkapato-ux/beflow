@@ -295,9 +295,45 @@ function workshopCard(w) {
     formBox);
 }
 
+// Treść deklaracji (wg wzoru Fundacji)
+const TXT = {
+  intro: 'Deklaruję udział w projekcie realizowanym przez Fundację BeFlow i zobowiązuję się do aktywnego uczestnictwa w zajęciach wskazanych powyżej.',
+  clause: 'Potwierdzam otrzymanie klauzuli informacyjnej dotyczącej przetwarzania moich danych osobowych przez Fundację BeFlow w związku z udziałem w projekcie.',
+  clauseNote: 'Potwierdzenie nie stanowi zgody na przetwarzanie danych osobowych.',
+  imageHint: 'Zaznacz jedną odpowiedź w każdym wierszu. Pusty wiersz oznacza brak zgody w tym zakresie.',
+  imageIntro: 'Wyrażam zgodę na nieodpłatne utrwalanie mojego wizerunku na zdjęciach z tych zajęć i zezwalam Fundacji BeFlow na ich wykorzystanie tylko tam, gdzie zaznaczam „Tak”.',
+  imgDocs: 'Dokumentacja projektu bez publikacji zdjęć.',
+  imgWeb: 'Promocja projektu na stronie beflow.org.pl.',
+  imgSocial: (s) => `Promocja projektu na profilu Fundacji w serwisie ${s}.`,
+  imageNote: 'Zgoda jest dobrowolna. Brak zgody nie wpływa na możliwość udziału w projekcie. Każdą zgodę i zezwolenie na publikację mogę wycofać w dowolnym momencie, pisząc na biuro@beflow.org.pl.',
+  conf: 'Zobowiązuję się do zachowania poufności informacji o innych uczestnikach i poszanowania ich prywatności. Mogę zwrócić się o pomoc lub zgłosić zagrożenie albo naruszenie prawa.',
+  truth: 'Oświadczam, że dane podane przeze mnie w formularzu są zgodne z prawdą, a wszystkie złożone oświadczenia i zaznaczone odpowiedzi są zgodne z moją wolą.',
+  final: 'Przesłanie niniejszego formularza poprzez kliknięcie przycisku „Wyślij” jest równoznaczne ze złożeniem deklaracji uczestnictwa w projekcie w formie dokumentowej, w rozumieniu art. 77² Kodeksu cywilnego. Fundacja BeFlow na potrzeby rekrutacji uznaje tak złożoną deklarację za równoważną deklaracji złożonej w formie papierowej, bez konieczności składania dodatkowego podpisu własnoręcznego.'
+};
+const declHead = (d) => [['Projekt', d.project], ['Zajęcia', d.activity], ['Termin i miejsce', d.when], ['Finansowanie', d.funding]];
+const imageRows = (d) => [['img_docs', TXT.imgDocs], ['img_web', TXT.imgWeb], ...(d.social ? [['img_social', TXT.imgSocial(d.social)]] : [])];
+// pełna treść formularza, archiwizowana razem z odpowiedziami
+function formText(d) {
+  return ['DEKLARACJA UCZESTNICTWA W PROJEKCIE', TXT.intro, '1. Klauzula informacyjna', TXT.clause, TXT.clauseNote,
+    '2. Zgoda na wykorzystanie wizerunku', TXT.imageHint, TXT.imageIntro, ...imageRows(d).map((r) => r[1]), TXT.imageNote,
+    '3. Poufność', TXT.conf, 'Oświadczenie końcowe', TXT.truth, TXT.final].join('\n');
+}
+function declarationText(d, p) {
+  return ['DEKLARACJA UCZESTNICTWA W PROJEKCIE', ...declHead(d).map(([k, v]) => `${k}: ${v}`), '', TXT.intro, '',
+    `Imię i nazwisko: ${p.name}`, `Adres zamieszkania: ${p.address}`, `E-mail: ${p.email}`, `Telefon: ${p.phone || '—'}`, `Instytucja: ${p.institution || '—'}`,
+    p.chosen.length ? `Wybrane terminy: ${p.chosen.join('; ')}` : '', '',
+    `[x] ${TXT.clause}`, TXT.clauseNote, '', TXT.imageIntro, ...imageRows(d).map(([k, t]) => `${p.answers[k] ? 'TAK' : 'NIE'} – ${t}`), TXT.imageNote, '',
+    TXT.conf, '', `[x] ${TXT.truth}`, '', TXT.final, '', `Wysłano: ${new Date().toLocaleString('pl-PL', { timeZone: TZ })}`, '',
+    'KLAUZULA INFORMACYJNA RODO', d.clause].join('\n');
+}
+function saveText(name, text) {
+  const a = h('a', { href: URL.createObjectURL(new Blob(['\ufeff' + text], { type: 'text/plain;charset=utf-8' })), download: name });
+  document.body.append(a); a.click(); a.remove();
+}
+
 function signupForm(w, mode, sessions, formBox, countEls, totalEl, btn) {
   const err = h('p', { class: 'error', role: 'alert' });
-  const submit = h('button', { type: 'submit' }, 'Wyślij zgłoszenie');
+  const submit = h('button', { type: 'submit' }, 'Wyślij');
   const id = `c-${w.id}`;
 
   const picker = mode !== 'all' && h('fieldset', { class: 'picker' },
@@ -307,73 +343,97 @@ function signupForm(w, mode, sessions, formBox, countEls, totalEl, btn) {
       h('span', {}, sessionLabel(s)))));
 
   let savedDeclaration = '';   // żeby przy ponownej próbie nie zapisać deklaracji drugi raz
+  let info = null;             // dane deklaracji wpisane przy tworzeniu zajęć
   const check = (name, text) => h('div', { class: 'consent' },
     h('input', { type: 'checkbox', name, id: `${name}-${w.id}` }),
     h('label', { for: `${name}-${w.id}`, style: 'font-weight:500' }, text));
-  const radio = (value, text) => h('label', { class: 'opt' }, h('input', { type: 'radio', name: 'image', value }), h('span', {}, text));
+  const yesNo = (name, text) => h('fieldset', { class: 'picker' }, h('legend', { style: 'font-weight:500;font-size:.95rem' }, text),
+    ['tak', 'nie'].map((v) => h('label', { class: 'opt' }, h('input', { type: 'radio', name, value: v }), h('span', {}, v === 'tak' ? 'Tak' : 'Nie'))));
+  const field = (label, name, type, max, auto) => h('label', {}, label, h('input', { type, name, maxlength: max, autocomplete: auto }));
+  const para = (text, style) => h('p', { style: `margin:0;${style || ''}` }, text);
+  const head = h('div');
+  const clauseBox = h('div');
+  const social = h('div');
 
   const form = h('form', { novalidate: true },
     picker,
     h('h3', { style: 'margin:0' }, 'Deklaracja uczestnictwa w projekcie'),
-    h('p', { style: 'margin:0' }, 'Ja, niżej podpisana/-y, deklaruję udział w projekcie Platforma Wsparcia 2.0 + realizowanym przez Fundację BeFlow.'),
-    h('label', {}, 'Imię i nazwisko',
-      h('input', { type: 'text', name: 'full_name', autocomplete: 'name', required: true, maxlength: '120' })),
-    h('label', {}, 'Adres e-mail',
-      h('input', { type: 'email', name: 'email', autocomplete: 'email', inputmode: 'email', required: true, maxlength: '254' })),
-    h('label', {}, 'Adres zamieszkania',
-      h('input', { type: 'text', name: 'address', autocomplete: 'street-address', required: true, maxlength: '250' })),
-    h('label', {}, 'Telefon (opcjonalnie)',
-      h('input', { type: 'text', name: 'phone', autocomplete: 'tel', inputmode: 'tel', maxlength: '30' })),
-    h('p', { style: 'margin:0;font-weight:700' }, 'Oświadczam, że zgłaszam chęć udziału w projekcie oraz zobowiązuję się do aktywnego uczestnictwa w przewidzianych działaniach.'),
-    h('p', { style: 'margin:0' }, h('a', { href: 'klauzula.html', target: '_blank', rel: 'noopener' }, 'Przeczytaj klauzulę informacyjną')),
-    check('clause', 'Potwierdzam otrzymanie klauzuli informacyjnej dotyczącej przetwarzania moich danych osobowych przez Fundację BeFlow w związku z udziałem w projekcie. Potwierdzenie nie stanowi zgody na przetwarzanie danych osobowych.'),
-    h('fieldset', { class: 'picker' },
-      h('legend', {}, 'Zgoda na wykorzystanie wizerunku'),
-      h('p', { style: 'margin:0;font-size:.9rem' }, 'Dotyczy nieodpłatnego utrwalania i publikowania mojego wizerunku w materiałach dotyczących realizacji i promocji projektu, w szczególności na stronie internetowej, w mediach społecznościowych Fundacji BeFlow oraz w dokumentacji projektu. Zgoda jest dobrowolna i może zostać wycofana w dowolnym momencie poprzez kontakt na adres: biuro@beflow.org.pl. Brak zgody nie wpływa na możliwość udziału w projekcie.'),
-      radio('yes', 'Wyrażam zgodę'),
-      radio('no', 'Nie wyrażam zgody')),
-    check('conf', 'Zobowiązuję się do zachowania poufności informacji omawianych podczas warsztatów i spotkań oraz do poszanowania prywatności i doświadczeń innych uczestników.'),
+    head,
+    para(TXT.intro),
+    h('h3', { style: 'margin:0' }, 'Dane uczestnika'),
+    field('Imię i nazwisko', 'full_name', 'text', '120', 'name'),
+    field('Adres zamieszkania', 'address', 'text', '250', 'street-address'),
+    field('Adres e-mail', 'email', 'email', '254', 'email'),
+    field('Telefon (opcjonalnie)', 'phone', 'text', '30', 'tel'),
+    field('Instytucja (pole dobrowolne)', 'institution', 'text', '200', 'organization'),
     h('div', { class: 'hp', 'aria-hidden': 'true' },
       h('label', {}, 'Nie wypełniaj tego pola', h('input', { type: 'text', name: 'website', tabindex: '-1', autocomplete: 'off' }))),
+    h('h3', { style: 'margin:0' }, '1. Klauzula informacyjna'),
+    clauseBox,
+    check('clause', TXT.clause),
+    para(TXT.clauseNote, 'font-size:.9rem'),
+    h('h3', { style: 'margin:0' }, '2. Zgoda na wykorzystanie wizerunku'),
+    para(TXT.imageHint, 'font-size:.9rem'),
+    para(TXT.imageIntro),
+    yesNo('img_docs', TXT.imgDocs),
+    yesNo('img_web', TXT.imgWeb),
+    social,
+    para(TXT.imageNote, 'font-size:.9rem'),
+    h('h3', { style: 'margin:0' }, '3. Poufność'),
+    para(TXT.conf),
+    h('h3', { style: 'margin:0' }, 'Oświadczenie końcowe'),
+    check('truth', TXT.truth),
+    para(TXT.final, 'font-weight:700;font-size:.9rem'),
     h('div', { class: 'consent' },
       h('input', { type: 'checkbox', name: 'consent', id }),
       h('label', { for: id, style: 'font-weight:500' },
         `Wyrażam zgodę na przetwarzanie mojego imienia, nazwiska i adresu e-mail przez ${CONFIG.FOUNDATION_NAME} w celu obsługi zapisu na ten warsztat oraz kontaktu w jego sprawie (np. przypomnienie, zmiana terminu). `,
-        CONFIG.PRIVACY_URL && h('a', { href: CONFIG.PRIVACY_URL, target: '_blank', rel: 'noopener' }, 'Polityka prywatności'),
         ' Mogę zrezygnować w każdej chwili.')),
     err,
     submit);
 
+  submit.disabled = true;
+  rpc('get_declaration_info', { p_workshop_id: String(w.id) }).then((d) => {
+    if (!d || !d.project || !d.clause) { err.textContent = 'Zapisy na te zajęcia będą możliwe po uzupełnieniu deklaracji przez Fundację.'; return; }
+    info = d;
+    head.append(...declHead(d).map(([k, v]) => h('p', { style: 'margin:0 0 4px' }, h('strong', {}, `${k}: `), v)));
+    clauseBox.append(
+      h('details', {}, h('summary', { style: 'cursor:pointer;font-weight:700' }, 'Przeczytaj klauzulę informacyjną RODO'), h('p', { class: 'desc' }, d.clause)),
+      h('button', { type: 'button', class: 'secondary', style: 'margin-top:8px', onclick: () => saveText('klauzula-RODO.txt', `KLAUZULA INFORMACYJNA RODO\n${d.project} – ${d.activity}\n\n${d.clause}`) }, 'Pobierz klauzulę'));
+    if (d.social) social.append(yesNo('img_social', TXT.imgSocial(d.social)));
+    submit.disabled = false;
+  }).catch(() => { err.textContent = 'Nie udało się wczytać deklaracji. Zamknij formularz i spróbuj ponownie.'; });
+
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     err.textContent = '';
-    const name = form.full_name.value.trim();
-    const email = form.email.value.trim();
+    if (!info) return;
+    const val = (n) => form.elements[n].value.trim();
+    const name = val('full_name'), email = val('email'), address = val('address'), phone = val('phone'), institution = val('institution');
     const chosenIds = mode === 'all' ? [] : [...form.querySelectorAll('input[name=session]:checked')].map((i) => i.value);
-    if (mode !== 'all' && !chosenIds.length) { err.textContent = ERRORS.session_required; return; }
-    if (!name) { err.textContent = 'Wpisz imię i nazwisko.'; form.full_name.focus(); return; }
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { err.textContent = 'Wpisz poprawny adres e-mail.'; form.email.focus(); return; }
-    const address = form.address.value.trim();
-    const phone = form.phone.value.trim();
-    const image = form.querySelector('input[name=image]:checked');
-    if (!address) { err.textContent = 'Wpisz adres zamieszkania.'; form.address.focus(); return; }
-    if (!form.clause.checked) { err.textContent = 'Potwierdź otrzymanie klauzuli informacyjnej.'; return; }
-    if (!image) { err.textContent = 'Zaznacz, czy wyrażasz zgodę na wykorzystanie wizerunku.'; return; }
-    if (!form.conf.checked) { err.textContent = 'Zaznacz zobowiązanie do poufności.'; return; }
-    if (!form.consent.checked) { err.textContent = ERRORS.consent_required; return; }
-    if (form.website.value) { return; } // pułapka na boty
-
+    const fail = (msg, field) => { err.textContent = msg; if (field) form.elements[field].focus(); };
+    if (mode !== 'all' && !chosenIds.length) return fail(ERRORS.session_required);
+    if (name.split(/\s+/).length < 2) return fail('Wpisz imię i nazwisko.', 'full_name');
+    if (!address) return fail('Wpisz adres zamieszkania.', 'address');
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return fail('Wpisz poprawny adres e-mail.', 'email');
+    if (!form.elements.clause.checked) return fail('Potwierdź otrzymanie klauzuli informacyjnej.');
+    if (!form.elements.truth.checked) return fail('Zaznacz oświadczenie końcowe.');
+    if (!form.elements.consent.checked) return fail(ERRORS.consent_required);
+    if (form.elements.website.value) return;
+    // brak odpowiedzi = brak zgody
+    const pick = (n) => (form.querySelector(`input[name=${n}]:checked`) || {}).value === 'tak';
+    const answers = { clause_received: true, truth: true, img_docs: pick('img_docs'), img_web: pick('img_web') };
+    if (info.social) answers.img_social = pick('img_social');
     submit.disabled = true;
     submit.textContent = 'Wysyłanie…';
     try {
       // najpierw deklaracja; bez niej nie ma zapisu
       const declaration = {
-        p_full_name: name, p_address: address,
-        p_contact: (phone ? `${phone}, ${email}` : email).slice(0, 254),
-        p_image_consent: image.value === 'yes'
+        p_workshop_id: String(w.id), p_full_name: name, p_email: email, p_address: address,
+        p_phone: phone, p_institution: institution, p_answers: answers, p_form_text: formText(info)
       };
       if (savedDeclaration !== JSON.stringify(declaration)) {
-        await rpc('submit_declaration', declaration);
+        await rpc('submit_declaration_v2', declaration);
         savedDeclaration = JSON.stringify(declaration);
       }
       const res = await rpc('sign_up', {
@@ -384,11 +444,14 @@ function signupForm(w, mode, sessions, formBox, countEls, totalEl, btn) {
       else chosenIds.forEach((sid) => { if (countEls[sid]) countEls[sid].textContent = String(Number(countEls[sid].textContent) + 1); });
       const chosen = sessions.filter((s) => chosenIds.includes(s.id)).map(sessionLabel);
       btn.remove();
-      formBox.replaceChildren(successBox(w, res.cancel_token, email, chosen));
+      const copyText = declarationText(info, { name, address, email, phone, institution, answers, chosen });
+      const box = successBox(w, res.cancel_token, email, chosen);
+      box.append(h('p', {}, h('button', { type: 'button', class: 'secondary', onclick: () => saveText('moja-deklaracja.txt', copyText) }, 'Pobierz kopię deklaracji')));
+      formBox.replaceChildren(box);
     } catch (ex) {
       err.textContent = errText(ex);
       submit.disabled = false;
-      submit.textContent = 'Wyślij zgłoszenie';
+      submit.textContent = 'Wyślij';
     }
   });
   return form;

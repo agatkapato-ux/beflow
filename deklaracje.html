@@ -98,18 +98,25 @@ async function start() {
   } catch (e) {
     if (e.message === 'no_session') { renderLogin(); return; }
     root.replaceChildren(h('div', { class:'card' }, h('p', { class:'error' }, `Błąd: ${e.message}`),
-      h('p', { class:'muted' }, 'Jeśli to pierwsza wizyta, upewnij się, że uruchomiono deklaracje.sql w Supabase.')));
+      h('p', { class:'muted' }, 'Jeśli to pierwsza wizyta, upewnij się, że uruchomiono deklaracje.sql i deklaracje-2.sql w Supabase.')));
   }
 }
-const cols = [['Data', (r) => fmtDate.format(new Date(r.created_at))], ['Imię i nazwisko', (r) => r.full_name], ['Adres', (r) => r.address],
-  ['Telefon / e-mail', (r) => r.contact], ['Wizerunek', (r) => r.image_consent ? 'zgoda' : 'brak zgody']];
+const snap = (r) => r.snapshot || {};
+const ans = (r, k) => { const a = snap(r).answers || {}; return k in a ? (a[k] ? 'tak' : 'nie') : '—'; };
+const cols = [['Data i godzina', (r) => fmtDate.format(new Date(r.created_at))], ['Imię i nazwisko', (r) => r.full_name], ['Adres', (r) => r.address],
+  ['E-mail', (r) => r.email || r.contact], ['Telefon', (r) => r.phone || '—'], ['Instytucja', (r) => r.institution || '—'],
+  ['Projekt', (r) => snap(r).project || '—'], ['Zajęcia', (r) => snap(r).activity || '—'], ['Termin i miejsce', (r) => snap(r).when || '—'], ['Finansowanie', (r) => snap(r).funding || '—'],
+  ['Zdjęcia: dokumentacja', (r) => ans(r, 'img_docs')], ['Zdjęcia: strona', (r) => ans(r, 'img_web')], ['Zdjęcia: serwis społecznościowy', (r) => ans(r, 'img_social')]];
+function save(name, text, type) {
+  const a = h('a', { href: URL.createObjectURL(new Blob(['\ufeff' + text], { type })), download: name });
+  document.body.append(a); a.click(); a.remove();
+}
 function csv() {
   // apostrof chroni przed uruchomieniem formuły po otwarciu w Excelu
   const esc = (v) => { let s = String(v).replace(/\r?\n/g, ' '); if (/^[=+\-@\t]/.test(s)) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; };
-  const text = '\ufeff' + [cols.map((c) => esc(c[0])).join(';'), ...rows.map((r) => cols.map((c) => esc(c[1](r))).join(';'))].join('\r\n');
-  const a = h('a', { href: URL.createObjectURL(new Blob([text], { type:'text/csv;charset=utf-8' })), download:'deklaracje.csv' });
-  document.body.append(a); a.click(); a.remove();
+  save('deklaracje.csv', [cols.map((c) => esc(c[0])).join(';'), ...rows.map((r) => cols.map((c) => esc(c[1](r))).join(';'))].join('\r\n'), 'text/csv;charset=utf-8');
 }
+const full = (r) => [...cols.map((c) => `${c[0]}: ${c[1](r)}`), '', 'TREŚĆ FORMULARZA', snap(r).form_text || '—', '', 'KLAUZULA INFORMACYJNA RODO', snap(r).clause || '—'].join('\n');
 function render() {
   root.replaceChildren(
     h('div', { class:'topbar' }, h('h1', {}, 'Deklaracje uczestnictwa'),
@@ -117,7 +124,8 @@ function render() {
         h('button', { class:'secondary small', onclick: () => { clearSession(); renderLogin(); } }, 'Wyloguj'))),
     h('div', { class:'card' }, h('div', { class:'row' }, h('strong', {}, `Deklaracji: ${rows.length}`),
       h('button', { class:'small', onclick: csv, disabled: rows.length ? null : 'true' }, 'Pobierz CSV'))),
-    ...(rows.length ? rows.map((r) => h('div', { class:'card' }, cols.map((c) => h('p', { style:'margin:2px 0' }, h('strong', {}, `${c[0]}: `), c[1](r)))))
+    ...(rows.length ? rows.map((r) => h('div', { class:'card' }, cols.map((c) => h('p', { style:'margin:2px 0' }, h('strong', {}, `${c[0]}: `), c[1](r))),
+        h('button', { class:'small secondary', onclick: () => save(`deklaracja-${r.id}.txt`, full(r), 'text/plain;charset=utf-8') }, 'Pobierz całą deklarację')))
       : [h('p', { class:'muted' }, 'Brak deklaracji.')]));
 }
 start();
