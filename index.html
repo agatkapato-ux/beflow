@@ -326,7 +326,6 @@ function declarationText(d, p) {
 function signupForm(w, mode, sessions, formBox, countEls, totalEl, btn) {
   const err = h('p', { class: 'error', role: 'alert' });
   const submit = h('button', { type: 'submit' }, 'Wyślij');
-  const id = `c-${w.id}`;
 
   const picker = mode !== 'all' && h('fieldset', { class: 'picker' },
     h('legend', {}, mode === 'one' ? 'Wybierz termin' : 'Wybierz terminy'),
@@ -375,11 +374,6 @@ function signupForm(w, mode, sessions, formBox, countEls, totalEl, btn) {
     h('h3', { style: 'margin:0' }, 'Oświadczenie końcowe'),
     check('truth', TXT.truth),
     para(TXT.final, 'font-weight:700;font-size:.9rem'),
-    h('div', { class: 'consent' },
-      h('input', { type: 'checkbox', name: 'consent', id }),
-      h('label', { for: id, style: 'font-weight:500' },
-        `Wyrażam zgodę na przetwarzanie mojego imienia, nazwiska i adresu e-mail przez ${CONFIG.FOUNDATION_NAME} w celu obsługi zapisu na ten warsztat oraz kontaktu w jego sprawie (np. przypomnienie, zmiana terminu). `,
-        ' Mogę zrezygnować w każdej chwili.')),
     err,
     submit,
     logoBox);
@@ -408,7 +402,6 @@ function signupForm(w, mode, sessions, formBox, countEls, totalEl, btn) {
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return fail('Wpisz poprawny adres e-mail.', 'email');
     if (!form.elements.clause.checked) return fail('Potwierdź otrzymanie klauzuli informacyjnej.');
     if (!form.elements.truth.checked) return fail('Zaznacz oświadczenie końcowe.');
-    if (!form.elements.consent.checked) return fail(ERRORS.consent_required);
     if (form.elements.website.value) return;
     // brak odpowiedzi = brak zgody
     const pick = (n) => (form.querySelector(`input[name=${n}]:checked`) || {}).value === 'tak';
@@ -427,7 +420,7 @@ function signupForm(w, mode, sessions, formBox, countEls, totalEl, btn) {
         savedDeclaration = JSON.stringify(declaration);
       }
       const res = await rpc('sign_up', {
-        p_workshop_id: w.id, p_full_name: name, p_email: email, p_consent: true,
+        p_workshop_id: w.id, p_full_name: name, p_email: email, p_consent: false,
         p_session_ids: mode === 'all' ? null : chosenIds
       });
       if (mode === 'all') totalEl.textContent = String(Number(totalEl.textContent) + 1);
