@@ -273,10 +273,15 @@ function workshopCard(w, now) {
       await load(); renderList();
     } catch (e) { err.textContent = saveErr(e); } } }, w.is_published ? 'Ukryj na stronie' : 'Pokaż na stronie');
 
-  const del = w.signups.length === 0 && h('button', { class: 'danger small', onclick: async () => {
-    if (!confirm(`Usunąć warsztat „${w.title}”? Tej operacji nie można cofnąć.`)) return;
-    try { await api(`workshops?id=eq.${w.id}`, { method: 'DELETE' }); state.message = 'Warsztat usunięty.'; await load(); renderList(); }
-    catch (e) { err.textContent = saveErr(e); } } }, 'Usuń');
+  const del = h('button', { class: 'danger small', onclick: async () => {
+    const n = w.signups.length;
+    const warning = n ? `\n\nRazem z nim zostanie usunięta lista zapisanych (${n}, w tym rezygnacje). Uczestnicy NIE dostaną żadnej wiadomości. Deklaracje zostaną w archiwum.` : '';
+    if (!confirm(`Usunąć na zawsze „${w.title}”? Tej operacji nie można cofnąć.${warning}`)) return;
+    try {
+      if (n) await api('rpc/delete_workshop', { method: 'POST', body: { p_workshop_id: String(w.id) } });
+      else await api(`workshops?id=eq.${w.id}`, { method: 'DELETE' });
+      state.message = 'Wydarzenie usunięte.'; await load(); renderList();
+    } catch (e) { err.textContent = saveErr(e); } } }, 'Usuń');
 
   return h('article', { class: 'card' },
     h('h2', {}, w.title,

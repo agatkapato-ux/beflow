@@ -90,11 +90,13 @@ function renderLogin(msg) {
 
 // ---------- Dane ----------
 let rows = [];
+let titles = {};   // nazwy wydarzeń z panelu
 async function start() {
   try {
     const staff = await api('staff?select=user_id');
     if (!staff.length) { root.replaceChildren(h('div', { class:'login card' }, h('p', {}, 'To konto nie ma dostępu do panelu.'))); return; }
     rows = await api('declarations?select=*&order=created_at.desc');
+    titles = Object.fromEntries((await api('workshops?select=id,title')).map((w) => [String(w.id), w.title]));
     render();
   } catch (e) {
     if (e.message === 'no_session') { renderLogin(); return; }
@@ -104,7 +106,8 @@ async function start() {
 }
 const snap = (r) => r.snapshot || {};
 const ans = (r, k) => { const a = snap(r).answers || {}; return k in a ? (a[k] ? 'tak' : 'nie') : '—'; };
-const cols = [['Data i godzina', (r) => fmtDate.format(new Date(r.created_at))], ['Imię i nazwisko', (r) => r.full_name], ['Adres', (r) => r.address],
+const eventName = (r) => titles[r.workshop_id] || (snap(r).activity ? `${snap(r).activity} (usunięte z panelu)` : 'Bez wydarzenia');
+const cols = [['Wydarzenie', eventName], ['Data i godzina', (r) => fmtDate.format(new Date(r.created_at))], ['Imię i nazwisko', (r) => r.full_name], ['Adres', (r) => r.address],
   ['E-mail', (r) => r.email || r.contact], ['Telefon', (r) => r.phone || '—'], ['Instytucja', (r) => r.institution || '—'],
   ['Projekt', (r) => snap(r).project || '—'], ['Zajęcia', (r) => snap(r).activity || '—'], ['Termin i miejsce', (r) => snap(r).when || '—'], ['Finansowanie', (r) => snap(r).funding || '—'],
   ['Zdjęcia: dokumentacja', (r) => ans(r, 'img_docs')], ['Zdjęcia: strona', (r) => ans(r, 'img_web')], ['Zdjęcia: Facebook i Instagram', (r) => ans(r, 'img_social')]];
@@ -112,23 +115,43 @@ function save(name, text, type) {
   const a = h('a', { href: URL.createObjectURL(new Blob(['\ufeff' + text], { type })), download: name });
   document.body.append(a); a.click(); a.remove();
 }
-function csv() {
+function csv(list, name) {
   // apostrof chroni przed uruchomieniem formuły po otwarciu w Excelu
   const esc = (v) => { let s = String(v).replace(/\r?\n/g, ' '); if (/^[=+\-@\t]/.test(s)) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; };
-  save('deklaracje.csv', [cols.map((c) => esc(c[0])).join(';'), ...rows.map((r) => cols.map((c) => esc(c[1](r))).join(';'))].join('\r\n'), 'text/csv;charset=utf-8');
+  save(name, [cols.map((c) => esc(c[0])).join(';'), ...list.map((r) => cols.map((c) => esc(c[1](r))).join(';'))].join('\r\n'), 'text/csv;charset=utf-8');
 }
 const full = (r) => ['DEKLARACJA UCZESTNICTWA W PROJEKCIE', ...cols.map((c) => `${c[0]}: ${c[1](r)}`), '', 'TREŚĆ FORMULARZA', snap(r).form_text || '—', '', 'KLAUZULA INFORMACYJNA RODO', snap(r).clause_file ? `Osobny plik: ${snap(r).clause_name}` : (snap(r).clause || '—')].join('\n');
+const fileName = (s) => s.replace(/[^\p{L}\p{N} _.-]/gu, '').trim().replace(/\s+/g, '-').slice(0, 60) || 'wydarzenie';
+const openGroups = new Set();
+function declarationCard(r) {
+  return h('div', { class:'card' }, cols.map((c) => h('p', { style:'margin:2px 0' }, h('strong', {}, `${c[0]}: `), c[1](r))),
+    h('div', { class:'row' }, h('button', { class:'small secondary', onclick: () => saveDocx(`deklaracja-${r.id}.docx`, full(r), snap(r).logo) }, 'Pobierz deklarację (Word)'),
+      snap(r).clause_file && h('a', { class:'btn small secondary', href: `${CONFIG.SUPABASE_URL}/storage/v1/object/public/rodo/${snap(r).clause_file}?download=${encodeURIComponent(snap(r).clause_name || 'klauzula.docx')}` }, 'Klauzula z dnia zgłoszenia')));
+}
+function eventGroup(key, list) {
+  const name = eventName(list[0]), when = snap(list[0]).when, open = openGroups.has(key);
+  const allWord = () => saveDocx(`deklaracje-${fileName(name)}.docx`, list.map((r) => `${full(r)}\n\u0002`).join('\n\f\n'), snap(list[0]).logo);
+  return h('section', { class:'card' }, h('h2', {}, name), when && h('p', { class:'muted', style:'margin:0 0 8px' }, when),
+    h('div', { class:'row' }, h('strong', {}, `Deklaracji: ${list.length}`),
+      h('button', { class:'small', onclick: () => csv(list, `uczestnicy-${fileName(name)}.csv`) }, 'Pobierz listę (CSV)'),
+      h('button', { class:'small', onclick: allWord }, 'Pobierz wszystkie deklaracje (Word)'),
+      h('button', { class:'small secondary', onclick: () => { open ? openGroups.delete(key) : openGroups.add(key); render(); } }, open ? 'Ukryj osoby' : 'Pokaż osoby')),
+    open && list.map(declarationCard));
+}
 function render() {
+  const groups = new Map();
+  for (const r of rows) {
+    const key = r.workshop_id || '';
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(r);
+  }
   root.replaceChildren(
     h('div', { class:'topbar' }, h('h1', {}, 'Deklaracje uczestnictwa'),
       h('div', { class:'row' }, h('span', { class:'muted' }, session && session.email), h('a', { class:'btn secondary small', href:'admin.html' }, '← Panel warsztatów'),
         h('button', { class:'secondary small', onclick: () => { clearSession(); renderLogin(); } }, 'Wyloguj'))),
-    h('div', { class:'card' }, h('div', { class:'row' }, h('strong', {}, `Deklaracji: ${rows.length}`),
-      h('button', { class:'small', onclick: csv, disabled: rows.length ? null : 'true' }, 'Pobierz CSV'))),
-    ...(rows.length ? rows.map((r) => h('div', { class:'card' }, cols.map((c) => h('p', { style:'margin:2px 0' }, h('strong', {}, `${c[0]}: `), c[1](r))),
-        h('div', { class:'row' }, h('button', { class:'small secondary', onclick: () => saveDocx(`deklaracja-${r.id}.docx`, full(r), snap(r).logo) }, 'Pobierz deklarację (Word)'),
-          snap(r).clause_file && h('a', { class:'btn small secondary', href: `${CONFIG.SUPABASE_URL}/storage/v1/object/public/rodo/${snap(r).clause_file}?download=${encodeURIComponent(snap(r).clause_name || 'klauzula.docx')}` }, 'Klauzula z dnia zgłoszenia'))))
-      : [h('p', { class:'muted' }, 'Brak deklaracji.')]));
+    h('div', { class:'card' }, h('div', { class:'row' }, h('strong', {}, `Wszystkich deklaracji: ${rows.length}`),
+      h('button', { class:'small secondary', onclick: () => csv(rows, 'deklaracje.csv'), disabled: rows.length ? null : 'true' }, 'Pobierz wszystko (CSV)'))),
+    ...(rows.length ? [...groups].map(([k, list]) => eventGroup(k, list)) : [h('p', { class:'muted' }, 'Brak deklaracji.')]));
 }
 start();
 </script>

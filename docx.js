@@ -14,7 +14,10 @@ function makeDocx(text, image) {
   const enc = new TextEncoder();
   const x = (s) => s.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const run = (s, bold) => `<w:r>${bold ? '<w:rPr><w:b/></w:rPr>' : ''}<w:t xml:space="preserve">${x(s)}</w:t></w:r>`;
+  let drawings = 0;
   const para = (line) => {
+    if (line === '\f') return '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
+    if (line === '\u0002') return image ? drawing.replace('<wp:docPr id="1"', `<wp:docPr id="${++drawings + 1}"`) : '';
     const heading = /^[^a-ząćęłńóśźż]{6,}$/.test(line) || /^(\d\. |Oświadczenie końcowe$)/.test(line);
     const label = line.match(/^(Projekt|Zajęcia|Termin i miejsce|Finansowanie|Imię i nazwisko|Adres zamieszkania|Adres|E-mail|Telefon|Instytucja): (.*)$/);
     return `<w:p><w:pPr><w:spacing w:after="120"/></w:pPr>${label ? run(label[1] + ': ', true) + run(label[2]) : run(line, heading)}</w:p>`;
@@ -30,7 +33,7 @@ function makeDocx(text, image) {
   const files = [
     ['[Content_Types].xml', `${head}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`],
     ['_rels/.rels', `${head}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`],
-    ['word/document.xml', `${head}<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>${text.split('\n').map(para).join('')}${drawing}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134"/></w:sectPr></w:body></w:document>`]
+    ['word/document.xml', `${head}<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>${text.split('\n').map(para).join('')}${text.includes('\u0002') ? '' : drawing}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134"/></w:sectPr></w:body></w:document>`]
   ];
   if (image) {
     files.push(['word/_rels/document.xml.rels', `${head}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/logo.png"/></Relationships>`]);

@@ -297,7 +297,6 @@ function workshopCard(w) {
 const TXT = {
   intro: 'Deklaruję udział w projekcie realizowanym przez Fundację BeFlow i zobowiązuję się do aktywnego uczestnictwa w zajęciach wskazanych powyżej.',
   clause: 'Potwierdzam otrzymanie klauzuli informacyjnej dotyczącej przetwarzania moich danych osobowych przez Fundację BeFlow w związku z udziałem w projekcie.',
-  clauseNote: 'Potwierdzenie nie stanowi zgody na przetwarzanie danych osobowych.',
   imageHint: 'Zaznacz jedną odpowiedź w każdym wierszu. Pusty wiersz oznacza brak zgody w tym zakresie.',
   imageIntro: 'Wyrażam zgodę na nieodpłatne utrwalanie mojego wizerunku na zdjęciach z tych zajęć i zezwalam Fundacji BeFlow na ich wykorzystanie tylko tam, gdzie zaznaczam „Tak”.',
   imgDocs: 'Dokumentacja projektu bez publikacji zdjęć.',
@@ -312,7 +311,7 @@ const declHead = (d) => [['Projekt', d.project], ['Zajęcia', d.activity], ['Ter
 const imageRows = (d) => [['img_docs', TXT.imgDocs], ['img_web', TXT.imgWeb], ['img_social', TXT.imgSocial]];
 // pełna treść formularza, archiwizowana razem z odpowiedziami
 function formText(d) {
-  return ['DEKLARACJA UCZESTNICTWA W PROJEKCIE', TXT.intro, '1. Klauzula informacyjna', TXT.clause, TXT.clauseNote,
+  return ['DEKLARACJA UCZESTNICTWA W PROJEKCIE', TXT.intro, '1. Klauzula informacyjna', TXT.clause,
     '2. Zgoda na wykorzystanie wizerunku', TXT.imageHint, TXT.imageIntro, ...imageRows(d).map((r) => r[1]), TXT.imageNote,
     '3. Poufność', TXT.conf, 'Oświadczenie końcowe', TXT.truth, TXT.final].join('\n');
 }
@@ -320,7 +319,7 @@ function declarationText(d, p) {
   return ['DEKLARACJA UCZESTNICTWA W PROJEKCIE', ...declHead(d).map(([k, v]) => `${k}: ${v}`), '', TXT.intro, '',
     `Imię i nazwisko: ${p.name}`, `Adres zamieszkania: ${p.address}`, `E-mail: ${p.email}`, `Telefon: ${p.phone || '—'}`, `Instytucja: ${p.institution || '—'}`,
     p.chosen.length ? `Wybrane terminy: ${p.chosen.join('; ')}` : '', '',
-    `[x] ${TXT.clause}`, TXT.clauseNote, '', TXT.imageIntro, ...imageRows(d).map(([k, t]) => `${p.answers[k] ? 'TAK' : 'NIE'} – ${t}`), TXT.imageNote, '',
+    `[x] ${TXT.clause}`, '', TXT.imageIntro, ...imageRows(d).map(([k, t]) => `${p.answers[k] ? 'TAK' : 'NIE'} – ${t}`), TXT.imageNote, '',
     TXT.conf, '', `[x] ${TXT.truth}`, '', TXT.final, '', `Wysłano: ${new Date().toLocaleString('pl-PL', { timeZone: TZ })}`, '',
     `Klauzula informacyjna RODO (osobny plik): ${d.clause_name}`].join('\n');
 }
@@ -364,7 +363,6 @@ function signupForm(w, mode, sessions, formBox, countEls, totalEl, btn) {
     h('h3', { style: 'margin:0' }, '1. Klauzula informacyjna'),
     clauseBox,
     check('clause', TXT.clause),
-    para(TXT.clauseNote, 'font-size:.9rem'),
     h('h3', { style: 'margin:0' }, '2. Zgoda na wykorzystanie wizerunku'),
     para(TXT.imageHint, 'font-size:.9rem'),
     para(TXT.imageIntro),
